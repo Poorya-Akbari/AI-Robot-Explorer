@@ -8,17 +8,25 @@ class Robot:
     def __init__(self, start, goal, rows, cols):
 
         self.start = start
-        self.position = start
         self.goal = goal
 
         self.rows = rows
         self.cols = cols
 
+        self.reset()
+
+    def reset(self):
+
+        self.position = self.start
+
         self.distance = 0
 
+        self.traveled_path = [self.start]
+        self.planned_path = []
+
         self.known_map = [
-            [UNKNOWN for _ in range(cols)]
-            for _ in range(rows)
+            [UNKNOWN for _ in range(self.cols)]
+            for _ in range(self.rows)
         ]
 
         row, col = self.position
@@ -38,22 +46,30 @@ class Robot:
 
         return self.position == self.goal
 
-if __name__ == "__main__":
+    def move(self, new_position):
 
-    robot = Robot((2, 3), (4, 4), 5, 5)
+        if not self.is_valid_position(new_position):
+            return False
 
-    print("Position Validation:")
+        current_row, current_col = self.position
 
-    print(robot.is_valid_position((0, 0)))
-    print(robot.is_valid_position((4, 4)))
-    print(robot.is_valid_position((5, 2)))
-    print(robot.is_valid_position((-1, 3)))
-    print(robot.is_valid_position((2, 6)))
+        new_row, new_col = new_position
 
-    print("Goal Check:")
+        distance = (
+            abs(new_row - current_row)
+            + abs(new_col - current_col)
+        )
 
-    print(robot.reached_goal())
+        if distance != 1:
+            return False
 
-    robot.position = (4, 4)
+        if self.known_map[new_row][new_col] != FREE:
+            return False
 
-    print(robot.reached_goal())
+        self.position = new_position
+
+        self.traveled_path.append(new_position)
+
+        self.distance += 1
+
+        return True
