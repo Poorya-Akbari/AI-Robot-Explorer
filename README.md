@@ -1,2 +1,6 @@
 # AI-Robot-Explorer
-An intelligent robot simulator for exploring unknown environments using BFS and A* with Pygame.
+
+- Intelligent robot simulation in unknown environments
+- Breadth-First Search (BFS) pathfinding
+- A* search algorithm
+- Interactive visualization using Pygame
