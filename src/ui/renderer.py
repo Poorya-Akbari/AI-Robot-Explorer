@@ -3,13 +3,27 @@ import pygame
 
 
 class Renderer:
-    """Handles the visual rendering of the AI Robot Explorer."""
+    """Handles rendering of the robot simulation and control panel."""
+
+    COLORS = {
+        "background": (240, 240, 240),
+        "unknown": (160, 160, 160),
+        "free": (255, 255, 255),
+        "obstacle": (220, 40, 40),
+        "grid": (200, 200, 200),
+        "planned_path": (50, 120, 220),
+        "visited_path": (255, 165, 0),
+        "robot": (0, 180, 80),
+        "start": (0, 150, 200),
+        "goal": (255, 215, 0),
+    }
 
     def __init__(
         self,
         rows: int,
         cols: int,
         cell_size: int = 30,
+        panel_width: int = 360,
     ):
         pygame.init()
 
@@ -17,7 +31,10 @@ class Renderer:
         self.cols = cols
         self.cell_size = cell_size
 
-        self.width = cols * cell_size
+        self.map_width = cols * cell_size
+        self.panel_width = panel_width
+
+        self.width = self.map_width + panel_width
         self.height = rows * cell_size
 
         self.screen = pygame.display.set_mode(
@@ -30,45 +47,10 @@ class Renderer:
 
     def clear(self) -> None:
         """Clear the screen before drawing a new frame."""
-        self.screen.fill((240, 240, 240))
+        self.screen.fill(self.COLORS["background"])
 
-    def draw_grid(self) -> None:
-        """Draw grid lines."""
-        for row in range(self.rows + 1):
-            y = row * self.cell_size
-            pygame.draw.line(
-                self.screen,
-                (200, 200, 200),
-                (0, y),
-                (self.width, y),
-            )
-
-        for col in range(self.cols + 1):
-            x = col * self.cell_size
-            pygame.draw.line(
-                self.screen,
-                (200, 200, 200),
-                (x, 0),
-                (x, self.height),
-            )
-
-    def update(self) -> None:
-        """Update the display."""
-        pygame.display.flip()
-
-    def close(self) -> None:
-        """Close Pygame."""
-        pygame.quit()
-    #-----------------------------------نمایش رنگ خانه ها----------------------------------
-    COLORS = {
-    "unknown": (160, 160, 160),  # خاکستری= ناشناخته
-    "free": (255, 255, 255),     # سفید=ازاد
-    "obstacle": (220, 40, 40),   # قرمز=مانع
-    }  
-        
-    #----------------------------------------نمایش نقشه ای که رباط میبینه--------------------------
     def draw_map(self, known_map: list[list[int]]) -> None:
-        """Draw the known map."""
+        """Draw the robot's known map."""
 
         for row in range(self.rows):
             for col in range(self.cols):
@@ -93,11 +75,30 @@ class Renderer:
 
                 pygame.draw.rect(self.screen, color, rect)
 
-    #------------------------------- مسیر برنامه‌ریزی‌شده حرکت رباط (مربع های ابی)--------------------------
-    def draw_path(
-        self,
-        path: list[tuple[int, int]],
-    ) -> None:
+    def draw_grid(self) -> None:
+        """Draw grid lines over the map only."""
+
+        for row in range(self.rows + 1):
+            y = row * self.cell_size
+
+            pygame.draw.line(
+                self.screen,
+                self.COLORS["grid"],
+                (0, y),
+                (self.map_width, y),
+            )
+
+        for col in range(self.cols + 1):
+            x = col * self.cell_size
+
+            pygame.draw.line(
+                self.screen,
+                self.COLORS["grid"],
+                (x, 0),
+                (x, self.height),
+            )
+
+    def draw_path(self, path: list[tuple[int, int]]) -> None:
         """Draw the planned path."""
 
         if not path:
@@ -116,10 +117,10 @@ class Renderer:
 
             pygame.draw.rect(
                 self.screen,
-                (50, 120, 220),
+                self.COLORS["planned_path"],
                 rect,
             )
-    #-----------------------------------مسیر طی شده توسط رباط (دایره های نارنجی)------------------------
+
     def draw_visited_path(
         self,
         visited_path: list[tuple[int, int]],
@@ -136,16 +137,13 @@ class Renderer:
 
             pygame.draw.circle(
                 self.screen,
-                (255, 165, 0),
+                self.COLORS["visited_path"],
                 center,
                 radius,
             )
-    #------------------------------------------------نمایش رباط رنگ سبز---------
-    def draw_robot(
-        self,
-        position: tuple[int, int],
-    ) -> None:
-        """Draw the robot at its current position."""
+
+    def draw_robot(self, position: tuple[int, int]) -> None:
+        """Draw the robot."""
 
         row, col = position
 
@@ -156,15 +154,12 @@ class Renderer:
 
         pygame.draw.circle(
             self.screen,
-            (0, 180, 80),
+            self.COLORS["robot"],
             center,
             self.cell_size // 3,
         )
-    #------------نمایش نقطه شروع(فیروزه ای) و (طلایی) پایان------------------
-    def draw_start(
-        self,
-        position: tuple[int, int],
-    ) -> None:
+
+    def draw_start(self, position: tuple[int, int]) -> None:
         """Draw the starting position."""
 
         row, col = position
@@ -178,15 +173,12 @@ class Renderer:
 
         pygame.draw.rect(
             self.screen,
-            (0, 150, 200),
+            self.COLORS["start"],
             rect,
             width=3,
         )
 
-    def draw_goal(
-        self,
-        position: tuple[int, int],
-    ) -> None:
+    def draw_goal(self, position: tuple[int, int]) -> None:
         """Draw the goal position."""
 
         row, col = position
@@ -198,11 +190,10 @@ class Renderer:
 
         pygame.draw.circle(
             self.screen,
-            (255, 215, 0),
+            self.COLORS["goal"],
             center,
             self.cell_size // 3,
         )
-    #-----------------------متد رندرر برای رسم نهایی نقشه - این متدو توی کلاس مین برای ساخته شدنه نقشه صدا کن----------------
 
     def render(
         self,
@@ -212,32 +203,40 @@ class Renderer:
         robot_position: tuple[int, int],
         path: list[tuple[int, int]] | None = None,
         visited_path: list[tuple[int, int]] | None = None,
+        panel=None,
     ) -> None:
         """Render the complete simulation state."""
 
         self.clear()
 
-        # Draw the known environment
         self.draw_map(known_map)
 
-        # Draw planned and traveled paths
         if path:
             self.draw_path(path)
 
         if visited_path:
             self.draw_visited_path(visited_path)
 
-        # Draw start, goal, and robot
         self.draw_start(start)
         self.draw_goal(goal)
         self.draw_robot(robot_position)
 
-        # Draw grid lines on top
         self.draw_grid()
 
+        # Draw the control panel beside the map
+        if panel is not None:
+            panel.draw(self.screen)
+
         self.update()
-     
-     
+
+    def update(self) -> None:
+        """Update the display."""
+        pygame.display.flip()
+
     def tick(self, fps: int = 30) -> None:
-     """Control the rendering frame rate."""
-     self.clock.tick(fps)
+        """Control rendering frame rate."""
+        self.clock.tick(fps)
+
+    def close(self) -> None:
+        """Close Pygame."""
+        pygame.quit()

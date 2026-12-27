@@ -59,7 +59,6 @@ class BFS:
 
         while queue:
             current = queue.popleft()
-            expanded_nodes += 1
 
             if current == goal:
                 path = self._reconstruct_path(parent, goal)
@@ -70,6 +69,8 @@ class BFS:
                     start_time,
                     True,
                 )
+
+            expanded_nodes += 1
 
             row, col = current
 

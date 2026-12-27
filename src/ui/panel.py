@@ -1,4 +1,5 @@
 
+
 import pygame
 
 from src.ui.button import Button
@@ -12,43 +13,91 @@ class ControlPanel:
 
         self.background_color = (35, 35, 35)
         self.text_color = (255, 255, 255)
+        self.secondary_color = (190, 190, 190)
 
         self.font = pygame.font.Font(None, 28)
         self.small_font = pygame.font.Font(None, 22)
 
-        # Selected pathfinding algorithm
         self.algorithm = "BFS"
-
-        # Simulation speed (steps per second)
         self.speed = 1
 
-        # Simulation control buttons
+        # Simulation statistics
+        self.stats = {
+            "status": "READY",
+            "distance": 0,
+            "expanded_nodes": 0,
+            "replanning_count": 0,
+            "known_percent": 0.0,
+            "execution_time": 0.0,
+        }
+
+        # Main control buttons
         self.start_button = Button(
-            x + 20, y + 100, 100, 40, "START", 22
+            x + 20, y + 105, 90, 40, "START", 22
         )
 
         self.pause_button = Button(
-            x + 130, y + 100, 100, 40, "PAUSE", 22
+            x + 120, y + 105, 90, 40, "PAUSE", 22
         )
 
         self.step_button = Button(
-            x + 240, y + 100, 100, 40, "STEP", 22
+            x + 220, y + 105, 90, 40, "STEP", 22
         )
 
-        # Speed control buttons
+        self.reset_button = Button(
+            x + 20, y + 155, 290, 40, "RESET", 22
+        )
+
+        # Speed controls
         self.speed_up_button = Button(
-            x + 20, y + 165, 50, 35, "+", 28
+            x + 20, y + 225, 50, 35, "+", 28
         )
 
         self.speed_down_button = Button(
-            x + 80, y + 165, 50, 35, "-", 28
+            x + 80, y + 225, 50, 35, "-", 28
         )
-    #----------------رسم پنل و اجرای اون -----------------------     
-    
-    def draw(self, surface):
-        """Draw the control panel."""
 
-        # Draw panel background
+    def update_stats(self, simulation):
+        """Read current statistics from the simulation."""
+
+        robot = simulation.robot
+        planner = simulation.planner
+
+        known_cells = sum(
+            cell != -1
+            for row in robot.known_map
+            for cell in row
+        )
+
+        total_cells = robot.rows * robot.cols
+
+        self.stats = {
+            "status": simulation.status.value,
+            "distance": robot.distance,
+            "expanded_nodes": planner.total_expanded_nodes,
+            "replanning_count": planner.replanning_count,
+            "known_percent": (
+                known_cells / total_cells * 100
+                if total_cells else 0.0
+            ),
+            "execution_time": planner.total_execution_time,
+        }
+
+    def draw_text(self, surface, text, x, y, font=None, color=None):
+        """Draw a text line."""
+
+        if font is None:
+            font = self.small_font
+
+        if color is None:
+            color = self.text_color
+
+        rendered = font.render(str(text), True, color)
+        surface.blit(rendered, (x, y))
+
+    def draw(self, surface):
+        """Draw the control panel and statistics."""
+
         pygame.draw.rect(
             surface,
             self.background_color,
@@ -56,54 +105,116 @@ class ControlPanel:
             border_radius=10,
         )
 
-        # Draw title
-        title = self.font.render(
+        x = self.rect.x + 20
+        y = self.rect.y
+
+        self.draw_text(
+            surface,
             "SIMULATION CONTROL",
-            True,
-            self.text_color,
+            x,
+            y + 20,
+            self.font,
         )
 
-        surface.blit(
-            title,
-            (self.rect.x + 20, self.rect.y + 20),
-        )
-
-        # Draw selected algorithm
-        algorithm_text = self.small_font.render(
+        self.draw_text(
+            surface,
             f"Algorithm: {self.algorithm}",
-            True,
-            self.text_color,
+            x,
+            y + 65,
         )
 
-        surface.blit(
-            algorithm_text,
-            (self.rect.x + 20, self.rect.y + 65),
-        )
-
-        # Draw simulation control buttons
+        # Control buttons
         self.start_button.draw(surface)
         self.pause_button.draw(surface)
         self.step_button.draw(surface)
+        self.reset_button.draw(surface)
 
-        # Draw speed information
-        speed_text = self.small_font.render(
+        # Speed controls
+        self.draw_text(
+            surface,
             f"Speed: {self.speed} steps/sec",
-            True,
-            self.text_color,
+            x + 140,
+            y + 233,
         )
 
-        surface.blit(
-            speed_text,
-            (self.rect.x + 150, self.rect.y + 170),
-        )
-
-        # Draw speed control buttons
         self.speed_up_button.draw(surface)
         self.speed_down_button.draw(surface)
 
-    #-------------------برگردوندن رشته برای کار کردن دکمه ها-----------     
+        # Statistics
+        stats_y = y + 290
+
+        pygame.draw.line(
+            surface,
+            (90, 90, 90),
+            (x, stats_y - 15),
+            (self.rect.right - 20, stats_y - 15),
+            1,
+        )
+
+        self.draw_text(
+            surface,
+            "SIMULATION STATISTICS",
+            x,
+            stats_y,
+            self.font,
+        )
+
+        stats_y += 40
+
+        self.draw_text(
+            surface,
+            f"Status: {self.stats['status']}",
+            x,
+            stats_y,
+        )
+
+        stats_y += 30
+
+        self.draw_text(
+            surface,
+            f"Distance: {self.stats['distance']}",
+            x,
+            stats_y,
+        )
+
+        stats_y += 30
+
+        self.draw_text(
+            surface,
+            f"Expanded nodes: {self.stats['expanded_nodes']}",
+            x,
+            stats_y,
+        )
+
+        stats_y += 30
+
+        self.draw_text(
+            surface,
+            f"Replanning count: {self.stats['replanning_count']}",
+            x,
+            stats_y,
+        )
+
+        stats_y += 30
+
+        self.draw_text(
+            surface,
+            f"Map explored: {self.stats['known_percent']:.1f}%",
+            x,
+            stats_y,
+        )
+
+        stats_y += 30
+
+        self.draw_text(
+            surface,
+            f"Planning time: {self.stats['execution_time']:.4f} s",
+            x,
+            stats_y,
+        )
+
     def handle_event(self, event):
-        """Handle user interactions with the control panel."""
+        """Handle user interactions."""
 
         if self.start_button.handle_event(event):
             return "start"
@@ -114,6 +225,9 @@ class ControlPanel:
         if self.step_button.handle_event(event):
             return "step"
 
+        if self.reset_button.handle_event(event):
+            return "reset"
+
         if self.speed_up_button.handle_event(event):
             self.speed = min(4, self.speed + 1)
             return "speed_changed"
@@ -123,7 +237,3 @@ class ControlPanel:
             return "speed_changed"
 
         return None
-
-
-
-         
