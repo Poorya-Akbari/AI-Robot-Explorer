@@ -14,20 +14,54 @@ from src.ui.renderer import Renderer
 from src.ui.run_selector import Run, SelectionPanel
 
 
+SCENARIOS = ("default", *ScenarioManager.DENSITIES, "open", "hidden",
+             "wall", "zigzag", "sealed")
+
+
+def build_grid(name, seed):
+    if name == "default":
+        config = replace(DEFAULT_CONFIG, RANDOM_SEED=seed)
+        return MapGenerator(config).generate()
+    return ScenarioManager.create(name, seed=seed)
+
+
 class App:
-    def __init__(self, grid):
+    def __init__(self, grid, scenario="default", seed=DEFAULT_CONFIG.RANDOM_SEED):
+        self.scenario = scenario
+        self.seed = seed
         self.run = Run(grid)
+        self.setup_view(grid)
+
+    def setup_view(self, grid):
         self.renderer = Renderer(
-            rows=grid.rows,
-            cols=grid.cols,
-            panel_width=360,
-            cell_size=max(25, ceil(500 / grid.rows))
-            )
+            rows=grid.rows, cols=grid.cols, panel_width=360,
+            cell_size=max(25, ceil(500 / grid.rows)),
+        )
         self.panel = SelectionPanel(self.renderer, self.run)
+        self.panel.map_label = self.scenario.title()
+        if self.scenario == "default" or self.scenario in ScenarioManager.DENSITIES:
+            self.panel.map_seed = self.seed
         self.accumulator = 0.0
+
+    def change_map(self, name, seed):
+        grid = build_grid(name, seed)
+        speed = self.panel.speed
+        self.run.replace_grid(grid)
+        self.scenario, self.seed = name, seed
+        self.setup_view(grid)
+        self.panel.speed = speed
 
     def handle_event(self, event):
         action = self.panel.handle_event(event)
+        if action in ("prev_map", "next_map"):
+            delta = 1 if action == "next_map" else -1
+            index = (SCENARIOS.index(self.scenario) + delta) % len(SCENARIOS)
+            self.change_map(SCENARIOS[index], self.seed)
+            return
+        if action == "new_map":
+            self.change_map(self.scenario, self.seed + 1)
+            return
+
         # Fetch after handle_event because the selector can replace the simulation.
         sim = self.run.simulation
         if action == "method_changed":
@@ -82,15 +116,7 @@ def create_app(argv=None):
 
     parser.add_argument(
         "--scenario",
-        choices=[
-            "default",
-            "open",
-            "hidden",
-            "sealed",
-            "wall",
-            "zigzag",
-            *ScenarioManager.DENSITIES
-        ],
+        choices=SCENARIOS,
         default="default"
     )
 
@@ -108,23 +134,8 @@ def create_app(argv=None):
 
     args = parser.parse_args(argv)
 
-    if args.scenario == "default":
-
-        config = replace(
-            DEFAULT_CONFIG,
-            RANDOM_SEED=args.seed
-        )
-
-        grid = MapGenerator(config).generate()
-
-    else:
-
-        grid = ScenarioManager.create(
-            args.scenario,
-            seed=args.seed
-        )
-
-    app = App(grid)
+    grid = build_grid(args.scenario, args.seed)
+    app = App(grid, args.scenario, args.seed)
 
     if args.algorithm == "astar":
 
@@ -138,6 +149,8 @@ def create_app(argv=None):
     )
 
     return app
+
+
 def main():
 
     app = create_app()
