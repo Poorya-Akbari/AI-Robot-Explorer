@@ -1,5 +1,6 @@
 from src.robot.exploration import Explorer
 from src.config import FREE, UNKNOWN, OBSTACLE
+import pytest
 
 def test_count_unknown_neighbors():
 
@@ -244,3 +245,123 @@ def test_no_frontier_available():
     )
 
     assert result is None
+
+def test_calculate_score():
+
+    explorer = Explorer()
+
+    score = explorer.calculate_score(
+        robot_distance=4,
+        goal_distance=7,
+        unknown_count=3
+    )
+
+    assert score == 5.0
+
+def test_custom_weights():
+
+    explorer = Explorer(
+        alpha=2,
+        beta=3,
+        gamma=1
+    )
+
+    score = explorer.calculate_score(
+        robot_distance=2,
+        goal_distance=4,
+        unknown_count=3
+    )
+
+    assert score == 13.0
+
+def test_information_gain():
+
+    explorer = Explorer()
+
+    score1 = explorer.calculate_score(3, 5, 1)
+
+    score2 = explorer.calculate_score(3, 5, 3)
+
+    assert score2 < score1
+
+def test_smart_vs_nearest():
+
+    explorer = Explorer()
+
+    grid = [
+        [UNKNOWN, OBSTACLE, OBSTACLE, OBSTACLE, OBSTACLE],
+        [FREE, FREE, FREE, FREE, UNKNOWN],
+        [OBSTACLE, OBSTACLE, OBSTACLE, OBSTACLE, UNKNOWN]
+    ]
+
+    position = (1, 1)
+
+    goal = (1, 4)
+
+    nearest = explorer.select_nearest_frontier(
+        grid,
+        position
+    )
+
+    smart = explorer.select_best_frontier(
+        grid,
+        position,
+        goal
+    )
+
+    print("Nearest Frontier:", nearest)
+
+    print("Smart Frontier:", smart)
+
+    assert nearest == (1, 0)
+
+    assert smart == (1, 3)
+
+
+def test_smart_no_frontier():
+
+    explorer = Explorer()
+
+    grid = [
+        [FREE, FREE, FREE],
+        [FREE, FREE, FREE],
+        [FREE, FREE, FREE]
+    ]
+
+    result = explorer.select_best_frontier(
+        grid,
+        (0, 0),
+        (2, 2)
+    )
+
+    assert result is None
+
+def test_smart_unreachable_frontier():
+
+    explorer = Explorer()
+
+    grid = [
+        [FREE, OBSTACLE, FREE, UNKNOWN],
+        [FREE, OBSTACLE, FREE, UNKNOWN],
+        [FREE, OBSTACLE, FREE, UNKNOWN]
+    ]
+
+    result = explorer.select_best_frontier(
+        grid,
+        (0, 0),
+        (2, 3)
+    )
+
+    assert result is None
+
+def test_invalid_weights():
+
+    with pytest.raises(ValueError):
+
+        Explorer(
+            alpha=-1,
+            beta=1,
+            gamma=2
+        )
+
+    
