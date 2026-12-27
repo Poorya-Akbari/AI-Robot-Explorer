@@ -8,6 +8,7 @@ from src.config import DEFAULT_CONFIG
 from src.environment.scenario_manager import ScenarioManager
 import pygame
 
+from src.environment.benchmark_maps import MAP_IDS, load_map
 from src.environment.map_generator import MapGenerator
 from src.simulation import SimulationStatus
 from src.ui.renderer import Renderer
@@ -38,13 +39,19 @@ class App:
             cell_size=max(25, ceil(500 / grid.rows)),
         )
         self.panel = SelectionPanel(self.renderer, self.run)
-        self.panel.map_label = self.scenario.title()
+        if self.scenario in MAP_IDS:
+            self.panel.map_label = "Map " + self.scenario[:2]
+        else:
+            self.panel.map_label = self.scenario.title()
         if self.scenario == "default" or self.scenario in ScenarioManager.DENSITIES:
             self.panel.map_seed = self.seed
         self.accumulator = 0.0
 
     def change_map(self, name, seed):
-        grid = build_grid(name, seed)
+        if name in MAP_IDS:
+            seed, grid = load_map(name)
+        else:
+            grid = build_grid(name, seed)
         speed = self.panel.speed
         self.run.replace_grid(grid)
         self.scenario, self.seed = name, seed
@@ -55,8 +62,9 @@ class App:
         action = self.panel.handle_event(event)
         if action in ("prev_map", "next_map"):
             delta = 1 if action == "next_map" else -1
-            index = (SCENARIOS.index(self.scenario) + delta) % len(SCENARIOS)
-            self.change_map(SCENARIOS[index], self.seed)
+            names = MAP_IDS if self.scenario in MAP_IDS else SCENARIOS
+            index = (names.index(self.scenario) + delta) % len(names)
+            self.change_map(names[index], self.seed)
             return
         if action == "new_map":
             self.change_map(self.scenario, self.seed + 1)
@@ -114,7 +122,10 @@ def create_app(argv=None):
         description="AI Robot Explorer"
     )
 
-    parser.add_argument(
+    maps = parser.add_mutually_exclusive_group()
+    maps.add_argument("--map-id", choices=MAP_IDS,
+                      help="Replay a benchmark map. Arrows cycle the ten fixed layouts.")
+    maps.add_argument(
         "--scenario",
         choices=SCENARIOS,
         default="default"
@@ -123,7 +134,7 @@ def create_app(argv=None):
     parser.add_argument(
         "--seed",
         type=int,
-        default=DEFAULT_CONFIG.RANDOM_SEED
+        default=None
     )
 
     parser.add_argument(
@@ -132,20 +143,30 @@ def create_app(argv=None):
         default="bfs"
     )
 
+    policies = {"optimistic": pygame.K_1, "nearest": pygame.K_2, "smart": pygame.K_3}
+    parser.add_argument("--policy", choices=policies, default="optimistic")
     args = parser.parse_args(argv)
 
-    grid = build_grid(args.scenario, args.seed)
-    app = App(grid, args.scenario, args.seed)
+    if args.map_id and args.seed is not None:
+        parser.error("--map-id uses a fixed layout and cannot be combined with --seed")
+    name = args.map_id or args.scenario
+    seed = DEFAULT_CONFIG.RANDOM_SEED if args.seed is None else args.seed
+    if args.map_id:
+        seed, grid = load_map(name)
+    else:
+        grid = build_grid(name, seed)
+    app = App(grid, name, seed)
 
     if args.algorithm == "astar":
 
         app.run.select(pygame.K_a)
 
+    app.run.select(policies[args.policy])
     app.panel.refresh()
 
     print(
-        "Scenario:", args.scenario,
-        "| Algorithm:", app.run.algorithm_name
+        "Scenario:", name, "| Seed:", seed,
+        "| Algorithm:", app.run.algorithm_name, "| Policy:", app.run.policy_name
     )
 
     return app

@@ -1,58 +1,23 @@
-"""Run from the root with python run_benchmark.py [--with-bfs]."""
+"""Run from the root with python run_benchmark.py [--with-bfs] [--repeats N]."""
 
 import argparse
 from datetime import datetime
 from pathlib import Path
-from random import Random
 
 from src.algorithms.astar import astar
-from src.environment.grid import Grid
-from src.evaluation.benchmark import benchmark, save_csv
-
-
-def scenarios():
-    """Ten deterministic lab maps. The last map has an isolated goal."""
-    yield "01_open", None, Grid(12, 12)
-
-    hidden = Grid(12, 12, start=(0, 0), goal=(0, 11))
-    hidden.set_obstacle((0, 2))
-    yield "02_hidden", None, hidden
-
-    wall = Grid(15, 15, start=(0, 0), goal=(0, 14))
-    for row in range(13):
-        wall.set_obstacle((row, 7))
-    yield "03_wall", None, wall
-
-    zigzag = Grid(20, 20)
-    for col, gap in [(4, 17), (9, 2), (14, 17)]:
-        for row in range(20):
-            if row != gap:
-                zigzag.set_obstacle((row, col))
-    yield "04_zigzag", None, zigzag
-
-    for index, (size, density, seed) in enumerate([
-        (12, 0.10, 42), (15, 0.15, 71), (15, 0.20, 101),
-        (20, 0.20, 123), (20, 0.25, 2026),
-    ], start=5):
-        grid = Grid(size, size)
-        rng = Random(seed)
-        for r in range(size):
-            for c in range(size):
-                if (r, c) not in (grid.start, grid.goal) and rng.random() < density:
-                    grid.set_obstacle((r, c))
-        yield f"{index:02d}_random", seed, grid
-
-    sealed = Grid(12, 12)
-    sealed.set_obstacle((10, 11))
-    sealed.set_obstacle((11, 10))
-    yield "10_sealed", None, sealed
+from src.environment.benchmark_maps import scenarios
+from src.evaluation.benchmark import benchmark, save_csv, summarize_repeats
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--with-bfs", action="store_true",
                         help="Run the team's BFS search alongside A*.")
+    parser.add_argument("--repeats", type=int, default=1,
+                        help="Timed runs per case. Report the median of each time metric.")
     args = parser.parse_args()
+    if args.repeats < 1:
+        parser.error("--repeats must be a positive integer")
     algorithms = [astar]
     if args.with_bfs:
         try:
@@ -66,9 +31,17 @@ def main():
 
         algorithms.append(bfs)
 
-    rows = benchmark(scenarios(), algorithms)
+    samples = []
+    for trial in range(1, args.repeats + 1):
+        for row in benchmark(scenarios(), algorithms):
+            samples.append({**row, "trial": trial})
+    rows = summarize_repeats(samples, args.repeats)
     stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     output = Path(__file__).resolve().parent / "results" / f"benchmark_{stamp}.csv"
+    if args.repeats > 1:
+        raw = output.parent / "repeats" / output.name
+        save_csv(samples, raw)
+        print(f"Saved {len(samples)} raw trials to {raw}")
     save_csv(rows, output)
 
     for name, policy in sorted({(x["algorithm"], x["policy"]) for x in rows}):

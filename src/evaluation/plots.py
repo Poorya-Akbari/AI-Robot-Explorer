@@ -45,6 +45,10 @@ def summarize(data):
     paired = data.loc[shared]
     summary["shared_maps"] = paired["map_id"].nunique()
     means = paired.groupby(GROUP)[list(METRICS)].mean().add_prefix("mean_")
+    if "repeats" in data.columns:
+        if data["repeats"].nunique() != 1 or data["repeats"].isna().any():
+            raise ValueError("Expected the same repeat count across all methods.")
+        summary["repeats_per_case"] = int(data["repeats"].iloc[0])
     return summary.join(means).reset_index(), paired
 
 
@@ -72,6 +76,10 @@ def draw(summary, paired, destination):
     if count:
         for i, key in enumerate(["distance", "expanded_nodes", "simulation_time_ms"], 1):
             title, unit = METRICS[key]
+            if key == "simulation_time_ms" and "repeats_per_case" in summary:
+                repeat_count = summary.repeats_per_case.iloc[0]
+                if repeat_count > 1:
+                    title = f"Time (median of {repeat_count})"
             bar(axes[i], summary["mean_"+key], f"{title}  ·  mean on {count} shared successes",
                 unit, 3 if key.endswith("_ms") else 1)
     else:
