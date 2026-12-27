@@ -51,14 +51,19 @@ def scenarios():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--with-bfs", action="store_true",
-                        help="Also use the team's bfs(grid, start, goal) function.")
+                        help="Run the team's BFS search alongside A*.")
     args = parser.parse_args()
     algorithms = [astar]
     if args.with_bfs:
         try:
-            from src.algorithms.bfs import bfs
+            from src.algorithms.bfs import BFS
         except ImportError as exc:
             parser.error(f"Cannot import the team's BFS: {exc}")
+
+        # Metrics uses the function name as the algorithm label.
+        def bfs(grid, start, goal):
+            return BFS().search(grid, start, goal)
+
         algorithms.append(bfs)
 
     rows = benchmark(scenarios(), algorithms)
