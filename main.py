@@ -1,5 +1,11 @@
 """AI Robot Explorer. Switch with B/A and 1/2/3 or click the selector."""
+import argparse
 
+from dataclasses import replace
+from math import ceil
+
+from src.config import DEFAULT_CONFIG
+from src.environment.scenario_manager import ScenarioManager
 import pygame
 
 from src.environment.map_generator import MapGenerator
@@ -12,8 +18,11 @@ class App:
     def __init__(self, grid):
         self.run = Run(grid)
         self.renderer = Renderer(
-            rows=grid.rows, cols=grid.cols, panel_width=360
-        )
+            rows=grid.rows,
+            cols=grid.cols,
+            panel_width=360,
+            cell_size=max(25, ceil(500 / grid.rows))
+            )
         self.panel = SelectionPanel(self.renderer, self.run)
         self.accumulator = 0.0
 
@@ -65,10 +74,73 @@ class App:
             visited_path=robot.traveled_path, panel=self.panel,
         )
 
+def create_app(argv=None):
 
+    parser = argparse.ArgumentParser(
+        description="AI Robot Explorer"
+    )
+
+    parser.add_argument(
+        "--scenario",
+        choices=[
+            "default",
+            "open",
+            "hidden",
+            "sealed",
+            "wall",
+            "zigzag",
+            *ScenarioManager.DENSITIES
+        ],
+        default="default"
+    )
+
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=DEFAULT_CONFIG.RANDOM_SEED
+    )
+
+    parser.add_argument(
+        "--algorithm",
+        choices=["bfs", "astar"],
+        default="bfs"
+    )
+
+    args = parser.parse_args(argv)
+
+    if args.scenario == "default":
+
+        config = replace(
+            DEFAULT_CONFIG,
+            RANDOM_SEED=args.seed
+        )
+
+        grid = MapGenerator(config).generate()
+
+    else:
+
+        grid = ScenarioManager.create(
+            args.scenario,
+            seed=args.seed
+        )
+
+    app = App(grid)
+
+    if args.algorithm == "astar":
+
+        app.run.select(pygame.K_a)
+
+    app.panel.refresh()
+
+    print(
+        "Scenario:", args.scenario,
+        "| Algorithm:", app.run.algorithm_name
+    )
+
+    return app
 def main():
-    # Generate exactly once. Reset and selection changes reuse this grid.
-    app = App(MapGenerator().generate())
+
+    app = create_app()
     clock = pygame.time.Clock()
     try:
         while True:
