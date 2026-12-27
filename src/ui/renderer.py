@@ -22,7 +22,7 @@ class Renderer:
         self,
         rows: int,
         cols: int,
-        cell_size: int = 30,
+        cell_size: int = 25,
         panel_width: int = 360,
     ):
         pygame.init()
