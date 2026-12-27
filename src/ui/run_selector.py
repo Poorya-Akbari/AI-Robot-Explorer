@@ -6,6 +6,7 @@ from src.algorithms.astar import astar
 from src.algorithms.bfs import BFS
 from src.simulation import ExplorationPolicy, Simulation
 from src.ui.panel import ControlPanel
+from src.ui.button import Button
 
 
 def bfs(grid, start, goal):
@@ -42,6 +43,14 @@ class Run:
     def policy_name(self):
         return POLICY_LABELS[self.policy_key]
 
+    def replace_grid(self, grid):
+        self.simulation = Simulation(
+            grid=grid,
+            algorithm=ALGORITHMS[self.algorithm_key],
+            policy=POLICIES[self.policy_key],
+            max_steps=self.simulation.max_steps,
+        )
+
     def select(self, key):
         """Return True only when a new simulation was created."""
         if key in (self.algorithm_key, self.policy_key):
@@ -74,6 +83,13 @@ class SelectionPanel(ControlPanel):
     def __init__(self, renderer, run):
         super().__init__(x=renderer.map_width, y=0,
                          width=renderer.panel_width, height=renderer.height)
+        x = self.rect.x
+        self.map_label = "Default"
+        self.map_seed = None
+        self.prev_map = Button(x + 150, 54, 34, 36, "<", 26)
+        self.next_map = Button(x + 276, 54, 34, 36, ">", 26)
+        self.reset_button.rect.width = 140
+        self.new_map = Button(x + 170, 155, 140, 40, "NEW MAP", 22)
         self.run = run
         self.algorithm = run.algorithm_name
         screen = pg.display.get_surface()
@@ -105,6 +121,12 @@ class SelectionPanel(ControlPanel):
             self._last_caption = title
 
     def handle_event(self, event):
+        if self.prev_map.handle_event(event):
+            return "prev_map"
+        if self.next_map.handle_event(event):
+            return "next_map"
+        if self.map_seed is not None and self.new_map.handle_event(event):
+            return "new_map"
         key = None
         if event.type == pg.KEYDOWN:
             key = event.key
@@ -119,6 +141,17 @@ class SelectionPanel(ControlPanel):
 
     def draw(self, surface):
         super().draw(surface)
+        x = self.rect.x
+        self.prev_map.draw(surface)
+        self.next_map.draw(surface)
+        label = self.small_font.render(self.map_label, True, self.ACTIVE)
+        surface.blit(label, label.get_rect(center=(x + 230, 72)))
+        if self.map_seed is not None:
+            self.new_map.draw(surface)
+            self.draw_text(surface, f"Seed: {self.map_seed}", x + 20, 202)
+        else:
+            self.draw_text(surface, "Fixed map", x + 200, 168,
+                           color=self.secondary_color)
         pg.draw.rect(surface, self.DARK, self.bar)
         pg.draw.line(surface, (73, 94, 114), self.bar.topleft, self.bar.topright)
         for text, x in [("PATHFINDER", 16), ("EXPLORATION", self.split+10)]:

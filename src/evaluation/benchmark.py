@@ -2,6 +2,7 @@
 
 import csv
 from pathlib import Path
+from statistics import median
 from time import perf_counter
 
 from src.config import DEFAULT_CONFIG
@@ -48,6 +49,35 @@ def benchmark(scenarios, algorithms, max_steps=DEFAULT_CONFIG.MAX_STEPS):
                     "obstacles": obstacles,
                     **result,
                 })
+    return results
+
+
+def summarize_repeats(samples, repeats):
+    """Keep the original unit of analysis: one row per map and method."""
+    if repeats < 1 or not samples:
+        raise ValueError("Expected at least one trial.")
+    timings = ("simulation_time_ms", "planning_time_ms")
+    groups = {}
+    for sample in samples:
+        key = (sample["map_id"], sample["algorithm"], sample["policy"])
+        groups.setdefault(key, []).append(sample)
+
+    results = []
+    expected = list(range(1, repeats + 1))
+    for key, group in groups.items():
+        if sorted(row["trial"] for row in group) != expected:
+            raise ValueError(f"Missing or duplicate trial for {key}")
+        first = group[0]
+        for field in first:
+            if field not in (*timings, "trial"):
+                if any(row[field] != first[field] for row in group):
+                    raise ValueError(f"Inconsistent {field} across trials for {key}")
+        result = dict(first)
+        del result["trial"]
+        for field in timings:
+            result[field] = median(row[field] for row in group)
+        result["repeats"] = repeats
+        results.append(result)
     return results
 
 
