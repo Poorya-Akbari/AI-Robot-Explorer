@@ -12,7 +12,7 @@ class App:
     def __init__(self, grid):
         self.run = Run(grid)
         self.renderer = Renderer(
-            rows=grid.rows, cols=grid.cols, cell_size=30, panel_width=360
+            rows=grid.rows, cols=grid.cols, panel_width=360
         )
         self.panel = SelectionPanel(self.renderer, self.run)
         self.accumulator = 0.0
