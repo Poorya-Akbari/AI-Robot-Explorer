@@ -5,6 +5,7 @@ from dataclasses import replace
 from math import ceil
 
 from src.config import DEFAULT_CONFIG
+from src.environment.scenario_loader import load_scenario
 from src.environment.scenario_manager import ScenarioManager
 import pygame
 
@@ -123,6 +124,8 @@ def create_app(argv=None):
     )
 
     maps = parser.add_mutually_exclusive_group()
+    maps.add_argument("--scenario-file", metavar="PATH",
+                      help="Read scenario and seed from a JSON preset.")
     maps.add_argument("--map-id", choices=MAP_IDS,
                       help="Replay a benchmark map. Arrows cycle the ten fixed layouts.")
     maps.add_argument(
@@ -146,6 +149,14 @@ def create_app(argv=None):
     policies = {"optimistic": pygame.K_1, "nearest": pygame.K_2, "smart": pygame.K_3}
     parser.add_argument("--policy", choices=policies, default="optimistic")
     args = parser.parse_args(argv)
+
+    if args.scenario_file is not None:
+        if args.seed is not None:
+            parser.error("--scenario-file already specifies the seed")
+        try:
+            args.scenario, args.seed = load_scenario(args.scenario_file, SCENARIOS)
+        except ValueError as exc:
+            parser.error(str(exc))
 
     if args.map_id and args.seed is not None:
         parser.error("--map-id uses a fixed layout and cannot be combined with --seed")
